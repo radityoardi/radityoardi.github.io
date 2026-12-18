@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ConfluenceBlogPost, fetchBlogPost, getBlogPostDateLabel } from '../lib/confluence'
+import { BlogPost, fetchBlogPost, getBlogPostDateLabel } from '../lib/blogs'
 
 export default function BlogDetail() {
   const { id } = useParams()
-  const [post, setPost] = useState<ConfluenceBlogPost | null>(null)
+  const [post, setPost] = useState<BlogPost | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -30,7 +30,6 @@ export default function BlogDetail() {
         setLoading(true)
         setError(null)
         const data = await fetchBlogPost(id)
-        console.log('Blog post details:', data)
         setPost(data)
       } catch (err: any) {
         setError(err?.message || 'Failed to load blog post.')

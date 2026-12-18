@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ConfluenceBlogPost, fetchBlogPosts, getBlogPostDateLabel, isConfluenceConfigured } from '../lib/confluence'
+import { BlogPost, fetchBlogPosts, getBlogPostDateLabel } from '../lib/blogs'
 
 export default function Blog() {
-  const [posts, setPosts] = useState<ConfluenceBlogPost[]>([])
+  const [posts, setPosts] = useState<BlogPost[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -16,10 +16,6 @@ export default function Blog() {
       try {
         setLoading(true)
         setError(null)
-        if (!isConfluenceConfigured()) {
-          throw new Error('Add VITE_CONFLUENCE_BASE_URL, VITE_CONFLUENCE_SPACE_KEY, VITE_CONFLUENCE_EMAIL, and VITE_CONFLUENCE_API_TOKEN to your .env file.')
-        }
-
         const data = await fetchBlogPosts()
         setPosts(data)
       } catch (err: any) {
