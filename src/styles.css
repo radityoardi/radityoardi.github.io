@@ -56,11 +56,14 @@ body{
   object-fit:contain;
 }
 .main-content{position:relative;z-index:1}
-.home-social-links{display:flex;align-items:center;justify-content:center;margin-top:24px}
-.linkedin-link{width:64px;height:64px;display:inline-flex;align-items:center;justify-content:center;border-radius:14px;background:#0a66c2;color:#fff;box-shadow:0 10px 24px rgba(2,8,20,0.35),inset 0 1px 0 rgba(255,255,255,0.2);transition:transform 160ms ease,box-shadow 160ms ease,background 160ms ease}
-.linkedin-link svg{display:block;width:36px;height:36px;fill:currentColor}
+.home-social-links{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:24px}
+.linkedin-link,.github-link{width:64px;height:64px;display:inline-flex;align-items:center;justify-content:center;border-radius:14px;color:#fff;box-shadow:0 10px 24px rgba(2,8,20,0.35),inset 0 1px 0 rgba(255,255,255,0.2);transition:transform 160ms ease,box-shadow 160ms ease,background 160ms ease}
+.linkedin-link{background:#0a66c2}
+.github-link{background:#24292f}
+.linkedin-link svg,.github-link svg{display:block;width:36px;height:36px;fill:currentColor}
 .linkedin-link:hover{transform:translateY(-3px);background:#0b75d1;box-shadow:0 14px 28px rgba(2,8,20,0.42),0 0 18px rgba(10,102,194,0.25)}
-.linkedin-link:focus-visible{outline:2px solid var(--fg);outline-offset:4px}
+.github-link:hover{transform:translateY(-3px);background:#3a424a;box-shadow:0 14px 28px rgba(2,8,20,0.42),0 0 18px rgba(150,170,195,0.2)}
+.linkedin-link:focus-visible,.github-link:focus-visible{outline:2px solid var(--fg);outline-offset:4px}
 
 .fab-shell{
   position:fixed;
