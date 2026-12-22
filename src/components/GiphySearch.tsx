@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
 type GifItem = {
   id: string
@@ -37,56 +37,147 @@ function writePinnedSearches(terms: string[]) {
   }
 }
 
-export default function GiphySearch() {
-  const [query, setQuery] = useState('')
+type GiphySearchProps = {
+  initialQuery?: string
+}
+
+export default function GiphySearch({ initialQuery = '' }: GiphySearchProps) {
+  const normalizedInitialQuery = initialQuery.trim()
+  const [query, setQuery] = useState(normalizedInitialQuery)
   const [results, setResults] = useState<GifItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [hasMore, setHasMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pinnedSearches, setPinnedSearches] = useState<string[]>(() => readPinnedSearches())
   const [selectedPinned, setSelectedPinned] = useState<string | null>(null)
+  const loadMoreRef = useRef<HTMLDivElement | null>(null)
+  const requestVersionRef = useRef(0)
+  const requestInFlightRef = useRef(false)
+  const nextOffsetRef = useRef(0)
+  const activeQueryRef = useRef('')
 
   const apiKey = (import.meta as any).env.VITE_GIPHY_APIKEY as string | undefined
 
   useEffect(() => {
-    if (!query) {
+    setQuery(normalizedInitialQuery)
+    setSelectedPinned(null)
+    startSearch(normalizedInitialQuery)
+  }, [normalizedInitialQuery])
+
+  useEffect(() => {
+    const cleanQuery = query.trim()
+    if (cleanQuery === activeQueryRef.current) return
+
+    const requestVersion = ++requestVersionRef.current
+    requestInFlightRef.current = false
+    activeQueryRef.current = cleanQuery
+    nextOffsetRef.current = 0
+
+    if (!cleanQuery) {
       setResults([])
+      setLoading(false)
+      setLoadingMore(false)
+      setHasMore(false)
       setError(null)
       return
     }
 
     const id = setTimeout(() => {
-      fetchResults(query)
+      fetchResults(cleanQuery, 0, false, requestVersion)
     }, 350)
 
     return () => clearTimeout(id)
   }, [query])
 
-  async function fetchResults(q: string) {
+  async function fetchResults(q: string, offset: number, append: boolean, requestVersion: number) {
     if (!apiKey) {
+      setResults([])
+      setHasMore(false)
       setError('GIPHY API key not configured. Set VITE_GIPHY_APIKEY.')
       return
     }
 
-    setLoading(true)
+    if (requestVersion !== requestVersionRef.current || requestInFlightRef.current) return
+
+    requestInFlightRef.current = true
+    if (append) setLoadingMore(true)
+    else setLoading(true)
     setError(null)
     try {
-      const params = new URLSearchParams({ api_key: apiKey, q, limit: '24', rating: 'pg-13' })
+      const params = new URLSearchParams({
+        api_key: apiKey,
+        q,
+        limit: '24',
+        offset: String(offset),
+        rating: 'pg-13',
+      })
       const res = await fetch(`https://api.giphy.com/v1/gifs/search?${params.toString()}`)
       if (!res.ok) throw new Error(`Giphy error ${res.status}`)
       const data = await res.json()
+      if (requestVersion !== requestVersionRef.current) return
+
       const mapped: GifItem[] = data.data.map((g: any) => ({
         id: g.id,
         title: g.title || 'GIF',
         url: g.images?.downsized_medium?.url || g.images?.fixed_width?.url,
         username: g.username || undefined,
       }))
-      setResults(mapped)
-    } catch (err: any) {
-      setError(err?.message || 'Failed to fetch')
+      setResults((current) => append ? [...current, ...mapped] : mapped)
+
+      const nextOffset = offset + mapped.length
+      nextOffsetRef.current = nextOffset
+      const totalCount = Number(data.pagination?.total_count) || 0
+      setHasMore(mapped.length > 0 && nextOffset < totalCount && nextOffset < 4999)
+    } catch (err: unknown) {
+      if (requestVersion === requestVersionRef.current) {
+        setError(err instanceof Error ? err.message : 'Failed to fetch')
+      }
     } finally {
-      setLoading(false)
+      if (requestVersion === requestVersionRef.current) {
+        requestInFlightRef.current = false
+        setLoading(false)
+        setLoadingMore(false)
+      }
     }
   }
+
+  function startSearch(term: string) {
+    const clean = term.trim()
+    const requestVersion = ++requestVersionRef.current
+    requestInFlightRef.current = false
+    activeQueryRef.current = clean
+    nextOffsetRef.current = 0
+    setResults([])
+    setHasMore(false)
+    setLoadingMore(false)
+    setError(null)
+    setQuery(clean)
+
+    if (clean) fetchResults(clean, 0, false, requestVersion)
+    else setLoading(false)
+  }
+
+  function loadMore() {
+    const q = activeQueryRef.current
+    if (!q || !hasMore || requestInFlightRef.current) return
+    fetchResults(q, nextOffsetRef.current, true, requestVersionRef.current)
+  }
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current
+    if (!sentinel || !hasMore) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMore()
+      },
+      { rootMargin: '400px 0px' }
+    )
+
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasMore, results.length])
 
   function handlePinSearch() {
     const clean = query.trim()
@@ -96,21 +187,20 @@ export default function GiphySearch() {
     setPinnedSearches(nextPinned)
     writePinnedSearches(nextPinned)
     setSelectedPinned(clean)
-    fetchResults(clean)
+    setQuery(clean)
+    startSearch(clean)
   }
 
   function handlePinnedClick(term: string) {
     if (selectedPinned === term) {
       setSelectedPinned(null)
       setQuery('')
-      setResults([])
-      setError(null)
       return
     }
 
     setSelectedPinned(term)
     setQuery(term)
-    fetchResults(term)
+    startSearch(term)
   }
 
   function handleDeletePinned(term: string) {
@@ -121,8 +211,6 @@ export default function GiphySearch() {
     if (selectedPinned === term) {
       setSelectedPinned(null)
       setQuery('')
-      setResults([])
-      setError(null)
     }
   }
 
@@ -133,7 +221,7 @@ export default function GiphySearch() {
           <span className="material-icons">search</span>
           <input
             id="giphy-query"
-            placeholder="Search Giphy"
+            placeholder="Search"
             value={query}
             onChange={(e) => {
               const nextValue = e.target.value
@@ -142,12 +230,12 @@ export default function GiphySearch() {
                 setSelectedPinned(null)
               }
             }}
-            onKeyDown={(e) => { if (e.key === 'Enter') fetchResults(query) }}
+            onKeyDown={(e) => { if (e.key === 'Enter') startSearch(query) }}
             aria-label="Search Giphy"
           />
         </label>
         <button type="button" className="filled-button" onClick={handlePinSearch}>
-          Pin search
+          Pin📌
         </button>
         {loading && <div className="loader">Searching…</div>}
       </div>
@@ -187,13 +275,11 @@ export default function GiphySearch() {
             <a href={g.url} target="_blank" rel="noopener noreferrer">
               <img src={g.url} alt={g.title} loading="lazy" />
             </a>
-            <div className="card-body">
-              <div className="card-title">{g.title}</div>
-              <div className="card-sub">{g.username || 'Giphy'}</div>
-            </div>
           </article>
         ))}
       </div>
+      {loadingMore && <p className="loader giphy-loading-more" aria-live="polite">Loading more GIFs…</p>}
+      {hasMore && <div ref={loadMoreRef} className="giphy-load-sentinel" aria-hidden="true" />}
     </section>
   )
 }

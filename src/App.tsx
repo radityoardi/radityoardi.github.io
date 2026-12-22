@@ -119,7 +119,7 @@ export default function App() {
             </span>
           </Link>
 
-          <Link to="/giphy" className="fab-item" aria-current={location.pathname === '/giphy' ? 'page' : undefined} onClick={() => setFabOpen(false)}>
+          <Link to="/gif" className="fab-item" aria-current={location.pathname.startsWith('/gif') ? 'page' : undefined} onClick={() => setFabOpen(false)}>
             <span className="material-icons">gif</span>
             <span className="fab-text">
               <span className="fab-title">GIF Palace</span>
@@ -143,7 +143,8 @@ export default function App() {
           <Route path="/blog" element={<Blog />} />
           <Route path="/blog/:id" element={<BlogDetail />} />
           <Route path="/about-me" element={<AboutMe />} />
-          <Route path="/giphy" element={<Giphy />} />
+          <Route path="/gif" element={<Giphy />} />
+          <Route path="/gif/:query" element={<Giphy />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

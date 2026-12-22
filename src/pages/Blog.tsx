@@ -51,18 +51,20 @@ export default function Blog() {
       <h1>Blog</h1>
       <div className="blog-grid">
         {posts.map((post) => (
-          <Link key={post.id} to={`/blog/${post.id}`} className="blog-card">
+          <Link
+            key={post.id}
+            to={`/blog/${post.id}`}
+            className={`blog-card${post.imageUrl ? '' : ' blog-card-no-image'}`}
+          >
             {post.imageUrl ? (
               <img src={post.imageUrl} alt={post.title} className="blog-card-image" />
-            ) : (
-              <div className="blog-card-image placeholder">Blog</div>
-            )}
+            ) : null}
             <div className="blog-card-body">
+              <h2>{post.title}</h2>
               <div className="blog-card-date">
                 {getBlogPostDateLabel(post.created)}
                 {post.readTime ? ` • ${post.readTime}` : ''}
               </div>
-              <h2>{post.title}</h2>
               <p>{post.excerpt || 'Read more...'}</p>
             </div>
           </Link>
